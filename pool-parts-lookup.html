@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pool Parts Lookup</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:sans-serif;background:#0f1117;color:#e2e8f0;padding:1rem}
+h1{font-size:1.4rem;color:#38bdf8;margin-bottom:4px}
+p.sub{font-size:.75rem;color:#64748b;margin-bottom:1.2rem}
+
+/* TABS */
+.tabs{display:flex;gap:4px;background:#161b27;border-radius:8px;padding:4px;margin-bottom:1rem}
+.tab{flex:1;padding:.5rem;border:none;border-radius:6px;background:transparent;color:#64748b;font-size:.85rem;cursor:pointer}
+.tab.on{background:#1e2d40;color:#38bdf8;font-weight:600}
+
+/* CASCADE */
+.box{background:#13181f;border:1px solid #1e2535;border-radius:8px;margin-bottom:.6rem;overflow:hidden}
+.box-label{font-size:.7rem;letter-spacing:1.5px;text-transform:uppercase;color:#38bdf8;padding:7px 12px;background:#0f1520;border-bottom:1px solid #1e2535}
+.box-label span{color:#64748b;font-size:.65rem;margin-left:6px}
+.item{display:block;width:100%;text-align:left;padding:8px 12px;background:transparent;border:none;border-bottom:1px solid #1a2030;color:#94a3b8;font-size:.85rem;cursor:pointer}
+.item:last-child{border-bottom:none}
+.item:hover,.item.on{background:#1e3a52;color:#38bdf8}
+
+/* PARTS */
+.parts{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;padding:.6rem}
+.part{padding:7px 10px;background:#0f1520;border:1px solid #1e2535;border-radius:6px;color:#94a3b8;font-size:.8rem;cursor:pointer;text-align:left}
+.part:hover,.part.on{border-color:#38bdf8;color:#38bdf8}
+
+/* BREADCRUMB */
+.crumb{font-size:.75rem;color:#475569;margin-bottom:.8rem;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.crumb b{color:#38bdf8;cursor:pointer}
+
+/* INPUT */
+input{width:100%;padding:.75rem;background:#13181f;border:1px solid #1e2535;border-radius:8px;color:#e2e8f0;font-size:.9rem;margin-bottom:.8rem}
+input:focus{outline:none;border-color:#38bdf8}
+
+/* BUTTON */
+button.go{width:100%;padding:.8rem;background:#38bdf8;color:#0f1117;border:none;border-radius:8px;font-size:1rem;font-weight:700;cursor:pointer;margin-bottom:1.2rem}
+button.go:disabled{opacity:.4;cursor:not-allowed}
+
+/* B2B */
+.b2b-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:1.2rem}
+.b2b{border:1px solid;border-radius:8px;padding:.7rem .8rem}
+.b2b .name{font-size:.8rem;font-weight:700;margin-bottom:2px}
+.b2b .note{font-size:.65rem;color:#64748b}
+.b2b .phase{font-size:.65rem;margin-top:.4rem;opacity:.6}
+.b2b a{font-size:.7rem;text-decoration:none;display:block;margin-top:.4rem}
+
+/* RESULTS */
+.summary{background:#0d1a2a;border:1px solid #1e3a52;border-radius:8px;padding:.9rem;margin-bottom:.8rem}
+.summary .low{font-size:1.6rem;font-weight:700;color:#4ade80;font-family:monospace}
+.summary .tip{font-size:.78rem;color:#94a3b8;margin-top:.5rem;border-left:3px solid #38bdf8;padding-left:.6rem}
+.result{background:#13181f;border:1px solid #1e2535;border-radius:8px;padding:.8rem 1rem;margin-bottom:.5rem;display:flex;justify-content:space-between;align-items:center}
+.result.best{border-color:#1a4a2a;background:#0d1f14}
+.result .left .src{font-size:.88rem;font-weight:600}
+.result .left .pn{font-size:.72rem;color:#475569}
+.result .left .avail{font-size:.72rem}
+.green{color:#4ade80}.red{color:#f87171}
+.result .right{text-align:right}
+.badge{font-size:.6rem;font-weight:700;padding:2px 7px;border-radius:10px;text-transform:uppercase;display:inline-block;margin-bottom:3px}
+.price{font-size:1.3rem;font-weight:700;font-family:monospace}
+.result a{font-size:.72rem;color:#38bdf8;text-decoration:none;display:block}
+.err{background:#1f0e0e;border:1px solid #7f1d1d;border-radius:8px;padding:.8rem;color:#f87171;font-size:.85rem}
+.spin{text-align:center;padding:2rem;color:#64748b}
+</style>
+</head>
+<body>
+
+<h1>🔧 Pool Parts Lookup</h1>
+<p class="sub">Collin County, North Texas</p>
+
+<div class="tabs">
+  <button class="tab on" onclick="switchTab('catalog',this)">📂 Browse Equipment</button>
+  <button class="tab" onclick="switchTab('custom',this)">🔍 Part Number</button>
+</div>
+
+<!-- CATALOG TAB -->
+<div id="tab-catalog">
+  <div id="crumb" class="crumb" style="display:none"></div>
+  <div id="step-brand" class="box">
+    <div class="box-label">Brand</div>
+    <div id="list-brand"></div>
+  </div>
+  <div id="step-system" class="box" style="display:none">
+    <div class="box-label">System <span id="lbl-brand"></span></div>
+    <div id="list-system"></div>
+  </div>
+  <div id="step-model" class="box" style="display:none">
+    <div class="box-label">Model <span id="lbl-system"></span></div>
+    <div id="list-model"></div>
+  </div>
+  <div id="step-part" style="display:none">
+    <div class="box-label" style="border-radius:8px 8px 0 0;border:1px solid #1e2535;padding:7px 12px;background:#0f1520">Part <span id="lbl-model"></span></div>
+    <div class="parts" id="list-part" style="border:1px solid #1e2535;border-top:none;border-radius:0 0 8px 8px;background:#13181f"></div>
+  </div>
+</div>
+
+<!-- CUSTOM TAB -->
+<div id="tab-custom" style="display:none">
+  <input id="custom-input" placeholder="e.g. R0458000  /  SPX2610C  /  1.5 check valve" oninput="checkReady()">
+</div>
+
+<!-- SEARCH BUTTON -->
+<button class="go" id="go-btn" disabled onclick="searchPrices()">🔍 FIND PRICES</button>
+
+<!-- B2B SUPPLIERS -->
+<div style="font-size:.7rem;letter-spacing:1.5px;text-transform:uppercase;color:#475569;margin-bottom:.5rem">Your Dealer Suppliers — Phase 2</div>
+<div class="b2b-grid">
+  <div class="b2b" style="border-color:#2563eb44;background:#1e3a5f33">
+    <div class="name" style="color:#2563eb">Pool360 / SCP</div>
+    <div class="note">Dealer pricing</div>
+    <div class="phase">🔒 Phase 2</div>
+    <a href="https://pool360.poolcorp.com" target="_blank" style="color:#2563eb">Open →</a>
+  </div>
+  <div class="b2b" style="border-color:#16a34a44;background:#14361f33">
+    <div class="name" style="color:#16a34a">PWP Online</div>
+    <div class="note">Dealer pricing</div>
+    <div class="phase">🔒 Phase 2</div>
+    <a href="https://poolwaterproducts.com" target="_blank" style="color:#16a34a">Open →</a>
+  </div>
+  <div class="b2b" style="border-color:#b4530944;background:#3b200833">
+    <div class="name" style="color:#b45309">TX Pool Supply</div>
+    <div class="note">Local pricing</div>
+    <div class="phase">🔒 Phase 2</div>
+    <a href="https://texaspoolsupply.com" target="_blank" style="color:#b45309">Open →</a>
+  </div>
+</div>
+
+<div id="output"></div>
+
+<script>
+const CATALOG={
+  Pentair:{
+    "Pumps & Motors":{
+      "IntelliFlo3 VSF (011056)":["Seal Assembly 355300","Impeller 355053","Strainer Basket 355316","Lid O-Ring 355020","Motor 355230"],
+      "IntelliFlo VSF (011057)":["Seal Assembly 355300","Impeller 355011","Strainer Lid 355019","Capacitor 355218"],
+      "IntelliFlo VS (011018)":["Seal Assembly 355300","Impeller 355011","Strainer Lid 355019"],
+      "IntelliFlo VS+SVRS (011056)":["Seal Kit 355300","SVRS Module 355219","Impeller 355053"],
+      "IntelliPro VS (011058)":["Seal 355300","Impeller 355123","Basket C105-92SS"],
+      "IntelliPro VSF+SVRS (011059)":["Seal 355300","Impeller 355123","SVRS Module 355219"],
+      "SuperFlo VS (342001)":["Seal Kit 355300","Impeller 354545","Basket 355316","Lid 342001"],
+      "SuperFlo VST (342002)":["Seal Kit 355300","Impeller 354545","Timer Board 342002"],
+      "SuperFlo (348190)":["Impeller 071732","Seal 355300","Basket C105-92SS","Lid 085808"],
+      "WhisperFlo VS (011523)":["Impeller 071732","Seal Plate 071724","Trap Cover 085808","Gasket 071732S"],
+      "WhisperFlo (011513)":["Impeller 071732","Seal Plate 071724","Trap Cover 085808"],
+      "WhisperFlo WFE-8 (011520)":["Impeller 071732","Motor 355218","Seal 355300"],
+      "SuperMax VS (342301)":["Impeller 354545","Seal 355300","Basket 355316"],
+      "SuperMax (342001)":["Impeller 071732","Seal 355300","Lid 355019"],
+    },
+    Filters:{
+      "Clean & Clear Plus 520 (520016)":["Cartridge (4-pack) 178584","Filter Body O-Ring 190020","Drain Cap 190093","Manifold 178234"],
+      "Clean & Clear Plus 420 (520015)":["Cartridge (4-pack) 178584","O-Ring 190020","Drain Cap 190093"],
+      "Clean & Clear Plus 320 (520014)":["Cartridge (4-pack) 178582","O-Ring 190020","Drain Cap 190093"],
+      "Clean & Clear 200 (160340)":["Cartridge 160340","O-Ring 190020","Clamp 190059"],
+      "Quad DE 80 (188593)":["DE Grid Assembly 59054600","Clamp Assembly 190059","Drain Plug 190094"],
+      "Quad DE 60 (188592)":["DE Grid Assembly 59054500","Clamp Assembly 190059"],
+      "FNS Plus 60 (180004)":["DE Grid Assembly 59054700","Bump Stem 180072","Air Relief 190029"],
+      "FNS Plus 48 (180003)":["DE Grid Assembly 59054600","Bump Stem 180072"],
+      "Sand Dollar SD80 (145280)":["Lateral Assembly 154714","Drain Cap 51028600","Sight Glass 190026"],
+      "Sand Dollar SD60 (145270)":["Lateral Assembly 154714","Drain Cap 51028600"],
+      "Triton II TR100 (140210)":["Lateral 154714","Sight Glass 190026","Drain Cap 140004"],
+      "Triton II TR60 (140206)":["Lateral 154714","Drain Cap 140004"],
+    },
+    Sanitization:{
+      "IntelliChlor IC60 (520556)":["Salt Cell IC60 520556","Flow Switch 520556","Power Center 521105"],
+      "IntelliChlor IC40 (520555)":["Salt Cell IC40 520555","Flow Switch 520556","Power Center 521105","Cell Cord 521104"],
+      "IntelliChlor IC20 (520554)":["Salt Cell IC20 520554","Flow Switch 520556","Cell Cord 521104"],
+      "IntelliChlor IC15 (520553)":["Salt Cell IC15 520553","Flow Switch 520556"],
+      "Rainbow 320 Feeder (R172026)":["Check Valve R172334","Cap Assembly R172025","Basket Screen R172334S"],
+      "Rainbow 300 Feeder (R171096)":["Check Valve R172334","Cap R171096","Basket R171096S"],
+    },
+    Automation:{
+      "IntelliCenter (521983)":["Control Panel 521983","Interface Kit 521980","Load Center 521987","Actuator 511107"],
+      "IntelliCenter 2 (522352)":["Control Panel 522352","Load Center 522350","Wireless Kit 522365"],
+      "EasyTouch 8 (522161)":["Circuit Board 522161","Transformer 521013","Actuator 511107","Load Center 521564"],
+      "EasyTouch 4 (522160)":["Circuit Board 522160","Transformer 521013","Load Center 521564"],
+      "IntelliConnect (521878)":["Control Board 521878","Power Supply 521879"],
+    },
+    Heaters:{
+      "MasterTemp 400 (461063)":["Igniter 472736","High Limit Switch 471951","Pressure Switch 470333","Heat Exchanger 473736","Manifold 471733"],
+      "MasterTemp 333 (461062)":["Igniter 472736","High Limit 471951","Pressure Switch 470333"],
+      "MasterTemp 250 (461061)":["Igniter 472736","Thermostat 471931","Bypass Valve 470228"],
+      "MasterTemp 200 (461060)":["Igniter 472736","Thermostat 471931","Gas Valve 461055"],
+      "MasterTemp 125 (461057)":["Igniter 472736","Hi-Limit 471951"],
+    },
+    Cleaners:{
+      "Prowler 930e (360332)":["Drive Shaft 360209","Filter Bag 360285","Wheel 360045","Cable 360115"],
+      "Prowler 830 (360316)":["Drive Shaft 360209","Impeller 360131","Filter Bag 360285","Wheel 360045"],
+      "Prowler 820 (360315)":["Drive Shaft 360209","Filter Bag 360285","Wheel 360045"],
+      "Racer (LL505PM)":["Deflector 360033","Float 360045","Hose Weight 360228","Feed Hose 360200"],
+      "Rebel (LL105PM)":["Turbine 360131","Float 360045","Hose 360200"],
+      "Kreepy Krauly (GW9500)":["Flapper GW7500","Skirt GW9503","Hose W70327"],
+    },
+    Lighting:{
+      "IntelliBrite 5G (640132)":["LED Lamp 640132","Niche 640170","Cord 640180","Lens 640139"],
+      "IntelliBrite 5G Color (640133)":["LED Lamp 640133","Niche 640170","Lens 640139"],
+      "GloBrite (98624)":["LED Lamp 98624","Face Ring 98625","Cord 98623"],
+    },
+  },
+  Hayward:{
+    "Pumps & Motors":{
+      "TriStar VS 900 (W3SP3202VSP)":["Impeller SPX3200C","Seal Plate SPX3200A","Basket SPX3200M","Lid SPX3200DLS"],
+      "TriStar VS 1.85HP (W3SP3202VSP)":["Impeller SPX3200C","Seal SPX3200Z1","Basket SPX3200M"],
+      "TriStar XE 2.2HP (W3SP3215X20XE)":["Impeller SPX3200C","Seal Plate SPX3200A","Lid SPX3200DLS"],
+      "TriStar XE 1.8HP (W3SP3210X15XE)":["Impeller SPX3200B","Seal SPX3200Z1","Basket SPX3200M"],
+      "Super Pump XE (W3SP2615X20)":["Impeller SPX2610C","Seal Plate SPX2610A","Basket SPX1070E","Lid SPX1091C"],
+      "Super Pump VS (W3SP2603VSP)":["Impeller SPX2610C","Seal SPX2610Z1","Basket SPX1070E"],
+      "Super Pump 1.5HP (SP2610X15)":["Impeller SPX2610C","Seal Plate SPX2610A","Basket SPX1070E","Gasket SPX2610S"],
+      "Super Pump 1HP (SP2607X10)":["Impeller SPX2607C","Seal Plate SPX2610A","Basket SPX1070E"],
+      "Super Pump .75HP (SP2605X7)":["Impeller SPX2605C","Seal Plate SPX2610A"],
+      "Super II 1.5HP (SP3015X20AZ)":["Impeller SPX3021C","Seal Plate SPX3020A","Basket SPX3020D"],
+      "MaxFlo VS 1.65HP (W3SP2303VSP)":["Impeller SPX2307C","Seal SPX2300Z4","Basket SPX2300S","Lid SPX2300D"],
+      "MaxFlo VS 1.1HP (W3SP23115VSP)":["Impeller SPX2307C","Seal SPX2300Z4","Basket SPX2300S"],
+      "MaxFlo XE 2.25HP (W3SP2315X20XE)":["Impeller SPX2307C","Seal SPX2300Z4","Lid SPX2300D"],
+      "MaxFlo XE 1.65HP (W3SP2310X15XE)":["Impeller SPX2307C","Seal SPX2300Z4"],
+      "MaxFlo XL 1HP (SP2307X10)":["Impeller SPX2307C","Trap Lid SPX2300D","Basket SPX2300S"],
+      "MaxFlo XL .75HP (SP2305X7)":["Impeller SPX2305C","Lid SPX2300D"],
+      "EcoStar VS (SP3400VSP)":["Control Board FDXLBRD1930","Flow Diffuser SPX3400D","Seal Plate SPX3200A"],
+      "EcoStar SVRS (SP3400VSPVR)":["Control Board FDXLBRD1930","SVRS Kit SPX3400DRKIT"],
+      "Power-Flo LX 1.5HP (W3SP1580X15)":["Impeller SPX1600C","Basket SPX1070E","Lid SP1091C"],
+      "Power-Flo Matrix 1.5HP (W3SP1593)":["Impeller SPX1600C","Basket SP1082C"],
+      "Booster Pump B165 (W3SP3082EE)":["Impeller SPX3082C","Seal SPX3200Z1","Strainer SPX3082B"],
+    },
+    Filters:{
+      "SwimClear C4030 (W3C4030)":["Cartridge CX4030RE","O-Ring SPX4000S","Drain Plug SPX1700FG","Clamp Band SPX4000K"],
+      "SwimClear C3030 (W3C3030)":["Cartridge CX3030RE","O-Ring SPX4000S","Drain Plug SPX1700FG"],
+      "SwimClear C2030 (W3C2030)":["Cartridge CX2030RE","O-Ring SPX4000S"],
+      "SwimClear C1750 (W3C1750)":["Cartridge CX1750RE","O-Ring SPX4000S"],
+      "ProGrid DE60 (W3DE6020)":["Grid Assembly DEX4800DC","Bump Stem DEX2400BK","Air Relief SX200Z2","Drain Plug DEX2400G"],
+      "ProGrid DE48 (W3DE4820)":["Grid Assembly DEX4800DC","Bump Stem DEX2400BK"],
+      "ProGrid DE36 (W3DE3620)":["Grid Assembly DEX3620DC","Bump Stem DEX2400BK"],
+      "ProSeries S310T (W3S310T92S)":["Lateral SPX0710C","Drain Cap SPX0600F","Sight Glass SX200Z8","Multiport Valve SP0714T"],
+      "ProSeries S244T (W3S244T92S)":["Lateral SPX0710C","Drain Cap SPX0600F","Sight Glass SX200Z8"],
+      "ProSeries S180T (W3S180T92S)":["Lateral SPX0710C","Drain Cap SPX0600F"],
+      "StarClear Plus C751 (W3C751)":["Cartridge CX751RE","O-Ring SPX4000S"],
+      "StarClear C500 (W3C500)":["Cartridge CX500RE","Clamp SPX3000B"],
+    },
+    Sanitization:{
+      "AquaRite T-Cell-15 (W3AQR15)":["T-Cell-15 W3T-CELL-15","Flow Switch GLX-FLO-RP","PCB GLX-PCB-MAIN","Transformer GLX-XFMR-2"],
+      "AquaRite T-Cell-9 (W3AQR9)":["T-Cell-9 W3T-CELL-9","Flow Switch GLX-FLO-RP","PCB GLX-PCB-MAIN"],
+      "AquaRite T-Cell-3 (W3AQR3)":["T-Cell-3 W3T-CELL-3","Flow Switch GLX-FLO-RP"],
+      "AquaRite Pro (W3AQR-PRO-T-15)":["T-Cell-15 W3T-CELL-15","PCB GLX-PCB-PRO"],
+      "AquaPlus (W3AQL-PS-4-PL)":["T-Cell-15 W3T-CELL-15","PCB GLX-PCB-PLUS"],
+      "CL220 Inline Feeder (W3CL220)":["Chlorinator Body SPX1527Z2","Check Valve SPX1527CVPAK"],
+    },
+    Automation:{
+      "OmniLogic (W3HLBASE)":["Main PCB HLBASE","Remote Kit HKRC1114","Actuator CZXV061C32","Wireless Antenna HLWFI"],
+      "OmniHub (W3OMHUB)":["Hub Controller OMHUB","Power Supply OMHUBPS"],
+      "ProLogic 8 (W3H-PS-8)":["PCB H-PS-8","Transformer FDXLTRN1930","Wiring Harness FDXLWHA1930"],
+      "ProLogic 4 (W3H-PS-4)":["PCB H-PS-4","Transformer FDXLTRN1930"],
+      "AquaConnect (W3AQL-HOMENET)":["Network Module AQL-HOMENET","Cable AQL-CAB-10"],
+    },
+    Heaters:{
+      "H400FDN Universal (W3H400FDN)":["Igniter FDXLIGN1930","Hi-Limit FDXLHLI1930","Pressure Switch FDXLPRS1930","Bypass Valve CZXV061C25","Heat Exchanger FDXLHXA1930"],
+      "H350FDN (W3H350FDN)":["Igniter FDXLIGN1930","Hi-Limit FDXLHLI1930","Pressure Switch FDXLPRS1930"],
+      "H300FDN (W3H300FDN)":["Igniter FDXLIGN1930","Hi-Limit FDXLHLI1930","Gas Valve FDXLGSV1930"],
+      "H250FDN (W3H250FDN)":["Igniter FDXLIGN1930","Gas Valve FDXLGSV1930","Blower FDXLBWR1930"],
+      "H200FDN (W3H200FDN)":["Igniter FDXLIGN1930","Gas Valve FDXLGSV1930"],
+      "H150FDN (W3H150FDN)":["Igniter FDXLIGN1930","Thermostat FDXLTHR1930"],
+    },
+    Cleaners:{
+      "SharkVac XL (W3RC9740CUBY)":["Filter Cartridge RCX97400F","Brush Roll RCX97400BR","Cable RCX97400CORD","Wheel RCX97400WHL"],
+      "SharkVac (W3RC9742WCC)":["Filter Cartridge RCX97400F","Brush RCX97400BR"],
+      "Navigator Pro (W3925ADC)":["Foot Pad SPX925GKIT","Bumper 925HKIT","Turbine Kit PVXS7K","Hose W530PAK10"],
+      "Pool Vac XL (W3925ADBX)":["Foot Pad SPX925GKIT","Turbine SPX925SLA"],
+      "Perflex DE EC65A (W3EC65AC)":["EC Grid DEX2401GKS","Flex Tube DEX2400F","Bump Handle DEX2400BK"],
+    },
+    Lighting:{
+      "ColorLogic 4.0 (W3SP0535LED)":["LED Lamp SP0535LED","Niche SP0527","Cord SP1090Z2"],
+      "ColorLogic 2.5 (W3SP0527LED50)":["LED Lamp SP0527LED50","Niche SP0527"],
+      "Universal ColorLogic (W3SP0535SLED50)":["LED Lamp SP0535SLED50","Niche SP0535UNKIT"],
+      "AstroLite (SP0580)":["Lamp SP1070Z1","Niche SP0580T8","Cord SP1090Z2"],
+    },
+  },
+  Jandy:{
+    "Pumps & Motors":{
+      "VS FloPro 3.8HP DV (VSFHP38DV2A)":["Impeller R0554900","Seal Kit R0479000","Strainer Cover R0479100","O-Ring R0555200"],
+      "VS FloPro 2.7HP DV (VSFHP27DV2A)":["Impeller R0554900","Seal Kit R0479000","Strainer Cover R0479100"],
+      "VS FloPro 1.85HP DV (VSFHP185DV)":["Impeller R0554600","Seal Kit R0479000","Strainer Cover R0479100"],
+      "VS FloPro 1.65HP DV (VSFHP165DV)":["Impeller R0554600","Seal Kit R0479000"],
+      "VS FloPro 1.3HP DV (VSFHP130DV)":["Impeller R0554600","Seal Kit R0479000"],
+      "ePump 3.8HP (JEP3.8DVSD)":["Control Board R0736300","Impeller R0554900","Seal R0479000"],
+      "ePump 2.7HP (JEP2.7DVSD)":["Control Board R0736300","Impeller R0554600","Seal R0479000"],
+      "VS PlusHP 2.7HP (VSHP270DV)":["Impeller R0445403","Seal Kit R0479000","Basket R0445405"],
+      "PlusHP 2.5HP (PHPM25F4)":["Impeller R0445403","Seal R0373500","Basket R0445405","Lid R0446102"],
+      "PlusHP 2HP (PHPM20F4)":["Impeller R0445300","Seal R0373500","Basket R0445405"],
+      "PlusHP 1.5HP (PHPM15F4)":["Impeller R0445300","Seal R0373500"],
+      "PlusHP 1HP (PHPM10F4)":["Impeller R0445300","Seal R0373500"],
+      "FloPro 2HP (FHPM20F4)":["Impeller R0554900","Seal R0479000","Basket R0554700","Lid R0479100"],
+      "FloPro 1.5HP (FHPM15F4)":["Impeller R0554900","Seal R0479000","Basket R0554700"],
+      "FloPro 1HP (FHPM10F4)":["Impeller R0554600","Seal R0479000"],
+      "FloPro .75HP (FHPM075F4)":["Impeller R0554600","Seal R0479000"],
+      "FloPro 2-Speed (FHPM15-2)":["Impeller R0554900","Seal R0479000","Capacitor R0736000"],
+      "Stealth 2.5HP (SHPM25F4)":["Impeller R0554900","Seal R0479000","Basket R0554700"],
+      "Stealth 2HP (SHPM20F4)":["Impeller R0554900","Seal R0479000"],
+      "Stealth 1.5HP (SHPM15F4)":["Impeller R0554600","Seal R0479000"],
+      "WaterFall 2HP (SWF2.0)":["Impeller R0554900","Seal R0479000","Basket R0554700"],
+    },
+    Filters:{
+      "CL Series CL580 (CL580)":["Cartridge (4-pack) R0554500","O-Ring R0357800","Drain Cap R0357200","Manifold R0357400"],
+      "CL Series CL460 (CL460)":["Cartridge (4-pack) R0554500","O-Ring R0357800","Drain Cap R0357200"],
+      "CL Series CL340 (CL340)":["Cartridge (4-pack) R0554200","O-Ring R0357800"],
+      "CL Series CL228 (CL228)":["Cartridge (2-pack) R0554100","O-Ring R0357800"],
+      "DEV Series DEV72 (DEV72)":["Grid Assembly DEV72GRD","Bump Stem R0545000","Sight Glass R0445600"],
+      "DEV Series DEV60 (DEV60)":["Grid Assembly DEV60GRD","Bump Stem R0545000"],
+      "DEV Series DEV48 (DEV48)":["Grid Assembly DEV48GRD","Bump Stem R0545000"],
+      "SL Series SL222 (SL222)":["Lateral R0406500","Sight Glass R0445600","Drain Cap R0406300","Multiport Valve R0445800"],
+      "SL Series SL166 (SL166)":["Lateral R0406500","Drain Cap R0406300"],
+      "SL Series SL144 (SL144)":["Lateral R0406500","Drain Cap R0406300"],
+    },
+    Sanitization:{
+      "TruClear APURE35 (APURE35)":["Salt Cell APURE35-C","Flow Switch APURE-FLO","PCB APURE-PCB","Power Supply APURE-PS"],
+      "TruClear APURE15 (APURE15)":["Salt Cell APURE15-C","Flow Switch APURE-FLO"],
+      "AquaPure APURE1400 (APURE1400)":["Salt Cell APURE1400-C","Control Board R0452400","Flow Switch APUREFLO"],
+      "AquaPure APURE700 (APURE700)":["Salt Cell APURE700-C","Control Board R0452400"],
+      "CL Series Inline (CL200)":["Chlorinator Body CL200","Check Valve 6472"],
+    },
+    Automation:{
+      "iAqualink 3.0 (IQ906-P)":["Main Board R0466800","WiFi Module R0466900","Actuator 8111","Transformer R0466700"],
+      "iAqualink 2.0 (IQ906-P)":["Main Board R0466800","WiFi Module R0466900","Actuator 8111"],
+      "AquaLink RS8 (6527)":["PCB 6527","Transformer 4237","Indoor Control Panel 7756","Actuator 6632"],
+      "AquaLink RS6 (6526)":["PCB 6526","Transformer 4237","Actuator 6632"],
+      "AquaLink TRi (7770)":["Control PCB 7770","Power Center 4070","Actuator 8111"],
+    },
+    Heaters:{
+      "JXi 400 (JXI400N)":["Igniter R0458200","High Limit R0458000","Pressure Switch R0457600","Bypass Valve R0458100","Heat Exchanger R0458500","Gas Valve R0457900"],
+      "JXi 260 (JXI260N)":["Igniter R0458200","Gas Valve R0457900","Blower R0456500","High Limit R0458000"],
+      "JXi 200 (JXI200N)":["Igniter R0458200","Gas Valve R0457900","High Limit R0458000"],
+      "LXi 400 (LXI400N)":["Heat Exchanger R0308300","Igniter R0307901","Thermostat R0308100","High Limit R0307500"],
+      "LXi 325 (LXI325N)":["Heat Exchanger R0308200","Igniter R0307901","Thermostat R0308100"],
+      "LXi 250 (LXI250N)":["Heat Exchanger R0308100","Igniter R0307901"],
+      "JI 260 (JI260N)":["Igniter R0307901","High Limit R0307500","Gas Valve R0307700"],
+      "JI 200 (JI200N)":["Igniter R0307901","High Limit R0307500"],
+    },
+    Cleaners:{
+      "iRobot Mirra 530 (IRO-530)":["Filter Bag IRO-F1","Drive Cable IRO-CAB","Brush IRO-BR1"],
+      "Ray-Vac (PVAC)":["Hose Swivel PVAC-SWV","Float PVAC-FLT","Head PVAC-HD"],
+    },
+    Lighting:{
+      "WaterColors LED (CPLVLEDS)":["LED Lamp CPLVLEDS","Niche CPLNICHES","Cord CPLCORD50"],
+      "WaterColors 100W (CPL100W)":["Lamp CPLBULB","Niche CPLNICHE","Face Ring CPLFACE"],
+    },
+  },
+  "Sta-Rite":{
+    "Pumps & Motors":{
+      "IntelliPro VS (011058)":["Seal 355300","Impeller 355123","Basket C105-92SS"],
+      "IntelliPro VSF+SVRS (011059)":["Seal 355300","Impeller 355123","SVRS Module 355219"],
+      "Dyna-Pro E 1.5HP (P2RA5G-180L)":["Impeller U27-300SS","Seal C105-42PDA","Trap Cover U27-206P"],
+      "Dyna-Pro E 1HP (P2RA5E-180L)":["Impeller U27-300SS","Seal C105-42PDA"],
+      "Dyna-Glas .75HP (P2R5G-45L)":["Impeller U27-300SS","Seal C105-42PDA"],
+      "SuperMax VS (P6E6VS4H-207L)":["Impeller U27-300SS","Seal C105-42PDA","Basket C105-92SS"],
+    },
+    Filters:{
+      "Posi-Clear PXC200 (PXCF200)":["Cartridge 25230-0200S","O-Ring 35505-1430","Drain Cap 35454-1000"],
+      "Posi-Clear PXC150 (PXCF150)":["Cartridge 25230-0150S","O-Ring 35505-1430","Drain Cap 35454-1000"],
+      "Posi-Clear PXC100 (PXCF100)":["Cartridge 25230-0100S","O-Ring 35505-1430"],
+      "System 3 S8M500 (S8M500)":["DE Grid S8M500GKT","Clamp 14971-0100","Gauge 26000-0030S"],
+      "System 3 S7M500 (S7M500)":["DE Grid S7M400GKT","Clamp 14971-0100"],
+      "System 3 S7M400 (S7M400)":["Modular Grid S8M500","Clamp 14971-0100"],
+      "PLM150 Sand (PLM150)":["Lateral PLM150-LAT","Sight Glass 26000-0030S","Drain PLM150-DR"],
+    },
+    Sanitization:{
+      "Nature2 Fusion Soft (W28175NMP)":["Mineral Cartridge W28011NMP","Feeder Body W28175NMP","O-Ring W28180NMP"],
+      "Nature2 Express (W20750NMP)":["Mineral Cartridge W20750NMP","Mounting Bracket W20800NMP"],
+      "Swim Pure Plus (EC-SWPURP)":["Salt Cell EC-SWPURP-CELL","Flow Switch EC-SWPURP-FLO"],
+    },
+    Heaters:{
+      "Max-E-Therm 400 (SR400HD)":["Igniter 42001-0052S","Hi-Limit 42001-0053S","Pressure Switch 42001-0024S","Heat Exchanger 42001-0060S"],
+      "Max-E-Therm 333 (SR333HD)":["Igniter 42001-0052S","Hi-Limit 42001-0053S"],
+      "Max-E-Therm 300 (SR300HD)":["Igniter 42001-0052S","Gas Valve 42001-0056S"],
+      "Max-E-Therm 200 (SR200HD)":["Igniter 42001-0052S","Thermostat 42001-0058S"],
+    },
+  },
+  Zodiac:{
+    Cleaners:{
+      "Polaris 9650iQ (F9650IQ)":["Filter Canister 9-100-7002","Drive Motor 9-100-6008","Brushes 9-100-3202","Cable 9-100-1017"],
+      "Polaris 9550 Sport (F9550SP)":["Filter Canister 9-100-7002","Drive Motor 9-100-6008","Scrubber 9-100-3202"],
+      "Polaris 9450 (F9450)":["Filter Bag 9-100-1013","Drive Motor 9-100-6008"],
+      "Polaris 9350 (F9350)":["Filter Bag 9-100-1013","Cable 9-100-1017"],
+      "Polaris 380 (F3)":["Backup Valve 9-100-3105","Head Float 9-100-1001","Drive Train Kit K13","All Purpose Bag 9-100-1002","Sweep Tail 9-100-3000"],
+      "Polaris 360 (F1)":["Backup Valve 9-100-3105","Jet Body 39-430","Sweep Hose 9-100-3000","Float 9-100-1001"],
+      "Polaris 280 (F5)":["Backup Valve 9-100-3105","Feed Hose 9-100-3000","Drive Tire 9-100-1017"],
+      "Polaris 180 (F1)":["Backup Valve 9-100-3105","Hose 9-100-3000"],
+      "Polaris 65 (F5B)":["Filter Bag 39-310","Hose 9-100-3000"],
+    },
+    Sanitization:{
+      "Nature2 Express (W20750NMP)":["Mineral Cartridge W20750NMP","Mounting Bracket W20800NMP"],
+      "Clearwater II (EC-CWII)":["Cell EC-CWII-CELL","Power Supply EC-CWII-PS"],
+    },
+  },
+  Waterway:{
+    "Pumps & Motors":{
+      "Executive 56-Frame 2HP (3721621-1)":["Impeller 310-4240B","Seal 711-0110","Basket 550-8100","Lid 520-5150"],
+      "Executive 56-Frame 1.5HP (3721521-1)":["Impeller 310-4230B","Seal 711-0110","Basket 550-8100"],
+      "Hi-Flo Side Discharge 1.5HP (3420510-1)":["Impeller 310-1500","Seal 711-0110B","Lid 520-5150"],
+      "Hi-Flo Side Discharge 1HP (3420410-1)":["Impeller 310-1000","Seal 711-0110B"],
+      "Supreme 56 2HP (3721221-1)":["Impeller 310-4240B","Seal 711-0110","Basket 550-8100"],
+      "Tiny Might .75HP (3310421-1E)":["Impeller 310-4020","Seal 711-0110","Basket 550-8200"],
+    },
+    Filters:{
+      "Crystal Water 200 SqFt (CCF-200)":["Cartridge FCS-200-2A","O-Ring 805-0196","Air Relief 800-3150","Drain Cap 800-4070"],
+      "Crystal Water 150 SqFt (CCF-150)":["Cartridge FCS-150-2A","O-Ring 805-0196"],
+      "Pro-Clean 100 SqFt (PCC100)":["Cartridge PCC100-PAK2","O-Ring 805-0196"],
+    },
+    "Generic / Plumbing":{
+      "Check Valves":['1.5" Check Valve 600-1500B','2" Check Valve 600-2000B','1.5" Spring Check 600-1520','2" Spring Check 600-2020'],
+      "Ball Valves":['1.5" 2-Way Ball Valve 270-1570','2" 2-Way Ball Valve 270-2070','3-Way Diverter 600-6000','1.5" 3-Way Ball 270-1580'],
+      "Fittings":['1.5" Union 400-1550','2" Union 400-2050','1.5" Coupling 400-1540','2" Coupling 400-2040'],
+    },
+  },
+  CMP:{
+    Skimmers:{
+      "Wide Mouth Skimmer (25022-009-000)":["Lid 25022-009-200","Basket 25022-009-100","Equalizer 25022-009-300","Float Valve 25022-009-400"],
+      "Standard Skimmer (25000-009-000)":["Lid 25000-009-200","Basket 25000-009-100","Throat 25000-009-500"],
+      "Above Ground Skimmer (25180-009-000)":["Lid 25180-009-200","Basket 25180-009-100"],
+    },
+    "Return Fittings & Jets":{
+      "Directional Return (23300-000-020)":["Eye Ball 23300-000-020","Nut 25552-000-200","O-Ring 23300-000-100"],
+      "Eyeball Return (23240-000-020)":["Eye Ball 23240-000-020","Gasket 23240-000-100"],
+      "Therapy Jet (23470-000-020)":["Jet Body 23470-000-020","Nozzle 23470-000-100","Nut 23470-000-200"],
+      "Rotary Jet (23600-000-020)":["Jet Body 23600-000-020","Nozzle 23600-000-100"],
+    },
+    "Main Drains":{
+      "Main Drain VGB Compliant (25500-009-000)":["Cover 25500-009-200","Body 25500-009-000","Screws 25500-009-300"],
+      "Dual Main Drain (25502-009-000)":["Cover 25502-009-200","Body 25502-009-000"],
+    },
+    Valves:{
+      "3-Way Valve 1.5\" (25913-204-000)":["Handle 25913-000-100","O-Ring 25913-000-200","Rotor 25913-000-300"],
+      "3-Way Valve 2\" (25913-254-000)":["Handle 25913-000-100","O-Ring 25913-000-200"],
+      "2-Way Valve 1.5\" (25912-154-000)":["Handle 25912-000-100","O-Ring 25912-000-200"],
+      "2-Way Valve 2\" (25912-204-000)":["Handle 25912-000-100","O-Ring 25912-000-200"],
+      "Check Valve 1.5\" (25933-151-000)":["Spring 25933-000-100","O-Ring 25933-000-200"],
+      "Check Valve 2\" (25933-201-000)":["Spring 25933-000-100","O-Ring 25933-000-200"],
+    },
+    Lighting:{
+      "PowerClean Salt (52000-220-000)":["Salt Cell 52000-220-100","Flow Switch 52000-220-200","Control Box 52000-220-300"],
+      "LED Light 12V (630015)":["LED Lamp 630015","Niche 630016","Cord 630017"],
+      "LED Spa Light (630020)":["LED Lamp 630020","Face Ring 630021"],
+    },
+    "Aftermarket Parts":{
+      "Pump Lids & Baskets":["Pentair Lid (fits 355019)","Hayward Lid (fits SPX1091C)","Jandy Lid (fits R0479100)","Waterway Lid (fits 520-5150)"],
+      "O-Ring Kits":["Pump Lid O-Ring Kit","Filter Tank O-Ring Kit","Valve O-Ring Kit","Multiport O-Ring Kit"],
+      "Sight Glasses":['3/8" Sight Glass (fits Pentair/Hayward/Jandy)','1/4" Sight Glass NPT'],
+    },
+  },
+  "Generic / Universal":{
+    Plumbing:{
+      "Check Valves":['1.5" Flapper Check','2" Flapper Check','1.5" Spring Check','2" Spring Check','3-Way Check Valve','Inline Check Valve'],
+      "Unions":['1.5" Slip Union','2" Slip Union','2.5" Slip Union','1.5" Threaded Union','2" Threaded Union'],
+      "Valves":['1.5" 3-Way Valve','2" 3-Way Valve','1.5" 2-Way Valve','2" 2-Way Valve','Slide Valve 1.5"','Slide Valve 2"'],
+      "Fittings":['1.5" 90-Degree Elbow','2" 90-Degree Elbow','1.5" 45-Degree Elbow','2" Tee','1.5" Reducer Bushing','2" Coupling'],
+    },
+    "Sensors & Switches":{
+      "Temperature Sensors":['Temp Sensor 1/4" NPT','Temp Sensor 1/2" NPT','Immersion Sensor Brass','Ambient Air Sensor','Wireless Sensor Kit'],
+      "Pressure Switches":["SPDT 1-5 PSI","SPDT 5-10 PSI","SPDT 10-15 PSI","Adjustable Pressure Switch","Pressure Gauge 0-60 PSI"],
+      "Flow Switches":['Paddle Flow Switch 3/4"','Paddle Flow Switch 1.5"','Inline Flow Switch 2"','Flow Meter Digital'],
+    },
+    "O-Rings & Gaskets":{
+      "Common O-Rings":["#236 O-Ring (pump lid)","#332 O-Ring (filter tank)","Pump Strainer Gasket","Multiport Valve Gasket","Heater Header O-Ring","#212 O-Ring","#226 O-Ring"],
+      "O-Ring Kits":["Pump Tune-Up Kit","Filter O-Ring Kit","Valve Rebuild Kit","Heater O-Ring Kit"],
+    },
+    "Lighting":{
+      "LED Bulbs & Lamps":["12V 100W LED White","12V 100W LED Color","120V LED Retrofit","PAR56 LED 18W","PAR56 LED 35W"],
+      "Niches & Conduit":['Standard Niche 6"','Large Niche 8"','Conduit Fitting 1.5"','Junction Box Waterproof'],
+    },
+  },
+};
+
+let sel={brand:null,system:null,model:null,part:null};
+let curTab='catalog';
+
+function switchTab(t,btn){
+  curTab=t;
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  document.getElementById('tab-catalog').style.display=t==='catalog'?'':'none';
+  document.getElementById('tab-custom').style.display=t==='custom'?'':'none';
+  checkReady();
+}
+
+function renderBrands(){
+  const el=document.getElementById('list-brand');
+  el.innerHTML=Object.keys(CATALOG).map(b=>`<button class="item" onclick="pick('brand','${b}')">${b}</button>`).join('');
+}
+
+function pick(level,val){
+  if(level==='brand'){sel={brand:val,system:null,model:null,part:null};}
+  if(level==='system'){sel.system=val;sel.model=null;sel.part=null;}
+  if(level==='model'){sel.model=val;sel.part=null;}
+  if(level==='part'){sel.part=val;}
+  render();
+  checkReady();
+}
+
+function resetTo(level){
+  if(level==='brand'){sel={brand:null,system:null,model:null,part:null};}
+  if(level==='system'){sel.system=null;sel.model=null;sel.part=null;}
+  if(level==='model'){sel.model=null;sel.part=null;}
+  document.getElementById('output').innerHTML='';
+  render();checkReady();
+}
+
+function render(){
+  const {brand,system,model,part}=sel;
+  // breadcrumb
+  const crumb=document.getElementById('crumb');
+  if(brand){
+    let html=`<b onclick="resetTo('brand')">${brand}</b>`;
+    if(system) html+=` › <b onclick="resetTo('system')">${system}</b>`;
+    if(model) html+=` › <b onclick="resetTo('model')">${model}</b>`;
+    if(part) html+=` › ${part}`;
+    crumb.innerHTML=html; crumb.style.display='flex';
+  } else { crumb.style.display='none'; }
+
+  show('step-brand',!brand);
+  show('step-system',brand&&!system);
+  show('step-model',brand&&system&&!model);
+  show('step-part',brand&&system&&model);
+
+  if(brand&&!system){
+    document.getElementById('lbl-brand').textContent='› '+brand;
+    document.getElementById('list-system').innerHTML=
+      Object.keys(CATALOG[brand]).map(s=>`<button class="item" onclick="pick('system','${s}')">${s}</button>`).join('');
+  }
+  if(brand&&system&&!model){
+    document.getElementById('lbl-system').textContent='› '+system;
+    document.getElementById('list-model').innerHTML=
+      Object.keys(CATALOG[brand][system]).map(m=>`<button class="item" onclick="pick('model','${esc(m)}')">${m}</button>`).join('');
+  }
+  if(brand&&system&&model){
+    document.getElementById('lbl-model').textContent='› '+model;
+    const sys=system.toLowerCase();
+    const showUnit=sys.includes('pump')||sys.includes('filter')||sys.includes('heater')||sys.includes('clean')||sys.includes('sanit')||sys.includes('auto')||sys.includes('light');
+    const unitKey='★ Complete Unit — '+model;
+    const unitBtn=showUnit?`<button class="part${part===unitKey?' on':''}" onclick="pick('part','${esc(unitKey)}')" style="grid-column:1/-1;border-color:#f59e0b;color:#f59e0b">★ Complete Unit — ${model}</button>`:'';
+    document.getElementById('list-part').innerHTML=
+      unitBtn+CATALOG[brand][system][model].map(p=>`<button class="part${part===p?' on':''}" onclick="pick('part','${esc(p)}')">${p}</button>`).join('');
+  }
+}
+
+function show(id,visible){document.getElementById(id).style.display=visible?'':'none';}
+function esc(s){return s.replace(/'/g,"\\'");}
+
+function checkReady(){
+  const ready=curTab==='catalog'?!!sel.part:(document.getElementById('custom-input').value.trim().length>2);
+  document.getElementById('go-btn').disabled=!ready;
+}
+
+async function searchPrices(){
+  const context=curTab==='catalog'
+    ?`${sel.brand} ${sel.system} — ${sel.model} — Part: ${sel.part}`
+    :document.getElementById('custom-input').value.trim();
+
+  const out=document.getElementById('output');
+  out.innerHTML='<div class="spin">⏳ Searching prices...</div>';
+  document.getElementById('go-btn').disabled=true;
+
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1200,
+        tools:[{type:'web_search_20250305',name:'web_search'}],
+        system:`Pool parts pricing assistant, Collin County North Texas. Search US retail prices in PoolSupplyWorld, InTheSwim, Amazon, Leslie's, eBay. Return ONLY valid JSON, no markdown:
+{"results":[{"source":"","type":"OEM or Aftermarket or Compatible","part_number":"","price":"XX.XX","availability":"","link":""}],"lowest_price":"XX.XX","best_source":"","pro_tip":""}`,
+        messages:[{role:'user',content:`US prices for: "${context}". OEM and aftermarket options.`}]
+      })
+    });
+    const data=await res.json();
+    const text=data.content.filter(i=>i.type==='text').map(i=>i.text).join('');
+    const m=text.replace(/```json|```/g,'').trim().match(/\{[\s\S]*\}/);
+    if(!m)throw new Error();
+    const p=JSON.parse(m[0]);
+    renderResults(p);
+  }catch(e){
+    out.innerHTML='<div class="err">⚠️ Search failed. Try again.</div>';
+  }
+  document.getElementById('go-btn').disabled=false;
+}
+
+function typeColor(t){
+  if(!t)return'#888';
+  t=t.toLowerCase();
+  if(t.includes('oem'))return'#22d3ee';
+  if(t.includes('after'))return'#f59e0b';
+  return'#a3e635';
+}
+
+function renderResults(p){
+  const low=p.lowest_price;
+  let html=`<div class="summary">
+    <div style="font-size:.7rem;color:#475569;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">Lowest Found · ${p.best_source||''}</div>
+    <div class="low">$${low||'—'}</div>
+    ${p.pro_tip?`<div class="tip">💡 ${p.pro_tip}</div>`:''}
+  </div>`;
+
+  (p.results||[]).forEach(r=>{
+    const best=r.price===low;
+    const inStock=(r.availability||'').toLowerCase().includes('in stock');
+    const c=typeColor(r.type);
+    html+=`<div class="result${best?' best':''}">
+      <div class="left">
+        <div class="src">${r.source||'—'}</div>
+        ${r.part_number?`<div class="pn"># ${r.part_number}</div>`:''}
+        <div class="avail ${inStock?'green':'red'}">${r.availability||'—'}</div>
+      </div>
+      <div class="right">
+        <span class="badge" style="background:${c}22;color:${c}">${r.type||'—'}</span><br>
+        <span class="price${best?' green':''}">${r.price?'$'+r.price:'—'}</span>
+        ${best?'<div style="font-size:.65rem;color:#4ade80;font-weight:700">★ LOWEST</div>':''}
+        ${r.link?`<a href="${r.link}" target="_blank">View →</a>`:''}
+      </div>
+    </div>`;
+  });
+
+  document.getElementById('output').innerHTML=html;
+}
+
+renderBrands();
+</script>
+</body>
+</html>
